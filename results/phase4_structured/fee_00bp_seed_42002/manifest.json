@@ -1,0 +1,14 @@
+{
+  "fee_bp": 0,
+  "training_seed": 42002,
+  "validation_seed": 2026122404,
+  "validation_paths": 2048,
+  "selected_update": 60,
+  "selected_validation_cew": 1.0340065639423732,
+  "transitions": 1064960,
+  "seconds": 16.97506329799944,
+  "selected_sha256": "c0e8825f116ae02294ad0139797892ae8f84b983aa2a8c75ac9e6a889202982c",
+  "final_sha256": "30fa20fce929afa73d8247ce09de4782f3913b908b712bd46469885535d361f3",
+  "config_sha256": "54c8cf6dcbba2c268b443c90dcfcd5bdde985a6864762d403b14025005e0f591",
+  "test_stream_used": false
+}

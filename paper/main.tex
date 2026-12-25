@@ -1,0 +1,425 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=.92in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,amsthm,graphicx,booktabs,caption,xcolor,float,placeins}
+\usepackage[colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black]{hyperref}
+\usepackage{fancyhdr}
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\textit{Dynamic portfolio optimization with transaction costs}}
+\fancyhead[R]{\small Research manuscript}
+\fancyfoot[C]{\thepage}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{3pt}
+\renewcommand{\topfraction}{.94}
+\renewcommand{\bottomfraction}{.88}
+\renewcommand{\textfraction}{.06}
+\renewcommand{\floatpagefraction}{.72}
+\setcounter{totalnumber}{4}
+\newtheorem{proposition}{Proposition}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\CE}{\mathrm{CE}}
+\newcommand{\HOLD}{\mathrm{HOLD}}
+\title{\vspace{-1cm}\bfseries Dynamic Portfolio Optimization\\under Transaction Costs:\\[3pt]
+\large A Stochastic Optimal Control and Deep Reinforcement Learning Approach}
+\author{\textbf{Jiajun Fu}\\Duke Kunshan University}
+\date{December 2026}
+\hypersetup{pdfauthor={Jiajun Fu},pdftitle={Dynamic Portfolio Optimization under Transaction Costs: A Stochastic Optimal Control and Deep Reinforcement Learning Approach}}
+\begin{document}
+\maketitle
+\begin{abstract}
+\noindent
+Proportional transaction costs make dynamic allocation depend not merely on the optimal risky exposure but on the investor's current holdings. This study examines whether a reinforcement-learning policy can recover both the economic value and trading structure of a finite-horizon portfolio control problem. We derive an exact self-financing transition in a one-stock, one-bond market, reduce the discrete Bellman equation by constant-relative-risk-aversion (CRRA) homogeneity, and characterize the continuous-action terminal no-trade region. An interpolated Gauss--Hermite dynamic program provides a transparent numerical reference. We compare ordinary categorical proximal policy optimization (PPO) with an exploratory wealth-invariant ordered-target actor that explicitly separates the decision to hold from target exposure. All 40 trained policies are selected on validation simulations and evaluated on a separate set of 10,000 common market paths. At transaction costs of 0, 10, 25 and 50 basis points, the ordered actor's mean certainty-equivalent wealth losses relative to matched-grid dynamic programming are 3.62, 6.48, 9.78 and 10.28 bp, respectively, compared with 20.63, 51.32, 45.68 and 47.91 bp for standard PPO. Both learned policies nevertheless recover the exact HOLD region poorly and remain inferior to simple buy-and-hold in the nominal held-out sample. Additional frozen-policy stress tests reveal substantial utility deterioration under changed market or preference parameters. These results demonstrate the importance of separating value approximation, policy-structure recovery and robustness; a structurally informed actor improves the first without guaranteeing the latter two.
+\end{abstract}
+\noindent\textbf{Keywords:} stochastic optimal control; CRRA utility; transaction costs; dynamic programming; no-trade region; proximal policy optimization.\\
+\textbf{JEL classification:} C61, G11.
+
+\section{Introduction}
+In dynamic portfolio selection, an investor must decide not only how much risk to take but also when trading is worthwhile. In a frictionless diffusion market with constant investment opportunities, the Merton allocation reduces this problem to a constant risky fraction \cite{merton1971}. This simple prescription no longer solves the frictional problem: changing holdings consumes wealth, and remaining invested at an off-target allocation can be optimal. Classical continuous-time formulations of proportional transaction costs establish the significance of no-trade regions and singular control \cite{davis1990,shreve1994}. Finite-horizon multi-period problems pose a related computational challenge, with discrete decisions and state-dependent continuation values \cite{brown2011}.
+
+Deep reinforcement learning is attractive in settings where an optimal control cannot easily be expressed in closed form. Portfolio allocation has been investigated using deep RL \cite{jiang2017}, but success measured solely by terminal wealth or risk-adjusted return need not imply recovery of the optimal financial decision rule. A policy that trades too frequently or performs adequately only when initialized near a favorable allocation may look successful while failing to reproduce the economics of transaction costs. In a low-dimensional market where dynamic programming is tractable, the latter supplies an informative reference against which to investigate this issue.
+
+We ask: \emph{to what extent can model-free PPO approximate the value and no-trade structure of an explicitly specified stochastic portfolio-control problem under proportional trading costs?} Three objectives guide the study:
+\begin{enumerate}
+\item Establish an analytical and numerical reference, connecting continuous-time frictionless control to a discrete-time frictional Bellman problem.
+\item Compare an unconstrained categorical actor with an exploratory actor that respects wealth homogeneity and target ordering without receiving dynamic-programming supervision.
+\item Distinguish held-out utility, exact inaction behavior, variability across training seeds and performance under parameter shifts.
+\end{enumerate}
+The contribution is an integrated benchmark study rather than a general new theorem about financial markets or PPO. It combines exact self-financing accounting, a terminal optimality condition, numerical verification and a reproducible simulation protocol. Because the model is stylized, its results are not evidence of trading profitability in real markets.
+
+\section{Market model and stochastic optimal control}
+\subsection{Investment opportunities and objective}
+Let $(\Omega,\mathcal F,(\mathcal F_t),\mathbb P)$ support a Brownian motion $W$. A risky stock $S$ and a money-market account $B$ follow the physical-measure dynamics
+\begin{equation}
+ dS_t=\mu S_t\,dt+\sigma S_t\,dW_t,\qquad dB_t=rB_t\,dt,\qquad \sigma>0.
+\end{equation}
+The investor starts from wealth $X_0>0$ and inherited risky fraction $b_0\in[0,1]$. There is no consumption, short selling, leverage or external cash flow. The terminal objective is
+\begin{equation}\label{eq:utility}
+ \sup_\pi \E[U_\gamma(X_T^\pi)],\quad
+ U_\gamma(x)=
+ \begin{cases}
+ (x^{1-\gamma}-1)/(1-\gamma),&\gamma\ne1,\\
+ \log x,&\gamma=1,
+ \end{cases}
+\end{equation}
+where $\gamma>0$ is risk aversion. The certainty-equivalent wealth (CE) of a policy is
+\begin{equation}\label{eq:ce}
+ \CE(\pi)=U_\gamma^{-1}(\E[U_\gamma(X_T^\pi)])
+ =\begin{cases}
+ (\E[(X_T^\pi)^{1-\gamma}])^{1/(1-\gamma)},&\gamma\ne1,\\
+ \exp(\E[\log X_T^\pi]),&\gamma=1.
+ \end{cases}
+\end{equation}
+With initial wealth normalized to 1, CE is in units of initial wealth. Terminal holdings are marked to market without forced liquidation.
+
+\subsection{Frictionless continuous-time benchmark}
+With zero transaction costs, an admissible progressively measurable risky fraction $a_t\in[0,1]$ implies
+\[
+ dX_t=X_t[r+a_t(\mu-r)]\,dt+X_ta_t\sigma\,dW_t.
+\]
+The Hamilton--Jacobi--Bellman (HJB) equation and terminal condition are
+\begin{equation}
+ V_t+\max_{0\le a\le1}\{[r+a(\mu-r)]xV_x
+       +\tfrac12 a^2\sigma^2x^2V_{xx}\}=0,\quad V(T,x)=U_\gamma(x).
+\end{equation}
+Write $p=1-\gamma$ and define
+\[
+ h_\gamma(a)=r+a(\mu-r)-\tfrac12\gamma\sigma^2a^2,\quad
+ a^*=\Pi_{[0,1]}\left(\frac{\mu-r}{\gamma\sigma^2}\right).
+\]
+For $\gamma\ne1$, the solution is
+\begin{equation}\label{eq:hjb}
+ V(t,x)=\frac{x^p\exp\{p h_\gamma(a^*)(T-t)\}-1}{p};
+\end{equation}
+for $\gamma=1$ it is $\log x+h_1(a^*)(T-t)$. Substitution verifies the HJB and Appendix~\ref{app:proofs} gives a verification argument. The closed form is a frictionless reference, not the frictional optimum.
+
+\begin{table}[!htbp]\centering
+\caption{Nominal market and experiment design. Costs are paid per dollar of stock traded; 1 bp equals $10^{-4}$.}\label{tab:params}
+\begin{tabular}{lll}
+\toprule
+Quantity & Symbol & Value\\
+\midrule
+Horizon, initial wealth & $T,X_0$ & 1 year, 1\\
+Initial risky fraction & $b_0$ & 0.50\\
+Decision periods & $N$ & 52 (weekly)\\
+Annual stock drift and volatility & $\mu,\sigma$ & 0.08, 0.20\\
+Annual risk-free rate & $r$ & 0.02\\
+Risk aversion & $\gamma$ & 3\\
+Proportional cost & $c$ & 0, 10, 25, 50 bp\\
+Long-only, no leverage & $a_k$ & $[0,1]$\\
+\bottomrule
+\end{tabular}
+\end{table}
+At the nominal parameters in Table~\ref{tab:params}, $a^*=0.5$ and the continuous-time CE is $e^{0.035}=1.03561971$. The calibration starts the investor at the frictionless target. This is useful for isolating transaction-cost behavior but also makes buy-and-hold a demanding baseline.
+
+\subsection{Discrete decisions and the frictionless limit}
+At dates $t_k=k\Delta$, $\Delta=T/N$, the exact independent gross returns are
+\[
+ R_s=\exp[(\mu-\sigma^2/2)\Delta+\sigma\sqrt\Delta Z],\quad
+ R_f=e^{r\Delta},\quad Z\sim N(0,1).
+\]
+Let $D=R_s-R_f$ and $G(a,Z)=R_f+aD$. With $c=0$, independence and homogeneity yield the same one-period target at every date. For continuous actions an interior solution satisfies
+\begin{equation}\label{eq:discrete_foc}
+ f_\Delta(a):=\E[D G(a,Z)^{-\gamma}]=0 .
+\end{equation}
+The derivative $-\gamma\E[D^2G^{-\gamma-1}]$ is negative. If a root is absent, the appropriate endpoint is optimal. Proposition~\ref{prop:limit} establishes that the discrete optimizer converges to $a^*$ as $\Delta\downarrow0$. In fact, when $\mu-r=\gamma\sigma^2/2$, the discrete optimum is exactly $1/2$ for every $\Delta>0$. Thus time discretization cannot explain a deviation from a 50\% target in the nominal zero-fee experiment.
+
+\section{Self-financing discrete control with costs}\label{sec:bellman}
+\subsection{State, action and exact wealth transition}
+Let $(x,b)$ denote pre-trade wealth and risky fraction. Express the signed trade in dollars as a fraction $q$ of pre-trade wealth: $q>0$ is a purchase, $q<0$ a sale. The fee is $cx|q|$, $0\le c<1$. The post-trade risky fraction $a$ satisfies
+\[
+ a=\frac{b+q}{1-c|q|},\qquad -b\le q\le\frac{1-b}{1+c}.
+\]
+These bounds follow from nonnegative post-trade stock and cash positions. Solving for the post-trade wealth multiplier gives
+\begin{equation}\label{eq:fee}
+ F_c(b,a)=\frac{X^+}{x}=
+ \begin{cases}
+ (1+cb)/(1+ca),&a\ge b,\\
+ (1-cb)/(1-ca),&a<b.
+ \end{cases}
+\end{equation}
+Thus $q=aF_c(b,a)-b$ and the fee is $x[1-F_c(b,a)]$. HOLD is the exact action $a=b$, not the nearest grid point. The next pre-trade state is
+\begin{equation}\label{eq:transition}
+ X_{k+1}=xF_c(b,a)G(a,Z),\qquad b_{k+1}=\frac{aR_s}{G(a,Z)} .
+\end{equation}
+These expressions preserve $X_{k+1}>0$ and $b_{k+1}\in[0,1]$ while enforcing self-financing. Charging $c|a-b|$ without solving the financing equation would confuse pre- and post-fee weights.
+
+\subsection{Bellman recursion and homogeneity}
+For feasible targets $\mathcal A(b)\subseteq[0,1]$ containing $b$,
+\begin{equation}\label{eq:bellman}
+ V_k(x,b)=\sup_{a\in\mathcal A(b)}\E\left[V_{k+1}\left(
+ xF_c(b,a)G(a,Z),\frac{aR_s}{G(a,Z)}\right)\right],
+ \quad V_N=U_\gamma.
+\end{equation}
+The market is stationary, but the remaining horizon matters. Multiplicative dynamics and terminal utility reduce the state dimension. For $p=1-\gamma\ne0$,
+\begin{align}
+ V_k(x,b)&=\frac{x^pH_k(b)-1}{p},\qquad H_N(b)=1,\\
+ H_k(b)&=\operatorname{ext}_{a\in\mathcal A(b)}
+ \E\left[(F_c(b,a)G(a,Z))^p H_{k+1}\left(\frac{aR_s}{G(a,Z)}\right)\right].\label{eq:reduced}
+\end{align}
+Here $\operatorname{ext}$ is maximization for $p>0$ and minimization for $p<0$; the change of direction is essential. For $\gamma=1$, let $V_k(x,b)=\log x+J_k(b)$ and $J_N=0$:
+\[
+ J_k(b)=\max_{a\in\mathcal A(b)}\E\left[\log(F_cG)+J_{k+1}(aR_s/G)\right].
+\]
+Backward induction verifies the reduction; in the event of ties a wealth-independent optimal selection is possible. Wealth is not required as an input to the optimal policy under these assumptions, motivating the later actor parameterization.
+
+\subsection{Continuous-action terminal no-trade result}
+At the final decision, the gross terminal wealth relative to $x$ can be written directly in traded dollars:
+\[
+ Y(q,Z)=G(b,Z)+qD-c|q|R_f.
+\]
+This is positive and concave in feasible $q$. Since $U_\gamma$ is increasing and concave, $\E[U_\gamma(xY)]$ is concave in $q$. Define
+\begin{equation}\label{eq:psi}
+ \psi(b)=\frac{\E[(D/R_f)G(b,Z)^{-\gamma}]}{\E[G(b,Z)^{-\gamma}]} .
+\end{equation}
+\begin{proposition}\label{prop:hold}
+For $b\in(0,1)$, HOLD solves the continuous-action last-step problem if and only if $|\psi(b)|\le c$. At $b=0$ the condition is $\psi(0)\le c$, and at $b=1$ it is $\psi(1)\ge-c$. The function $\psi$ is strictly decreasing on $(0,1)$ for $\sigma>0$, so its terminal HOLD set is an interval, with endpoints interpreted one-sidedly.
+\end{proposition}
+Appendix~\ref{app:proofs} gives a proof via directional derivatives and a covariance identity. This result applies to the last decision only, not a general interval theorem at all dates. Figure~\ref{fig:terminal} illustrates the nominal weekly case: at 10 bp the interval is approximately $[0.0668,0.9336]$; at 25 and 50 bp the entire domain qualifies. The endpoint marginal values are approximately 11.5451 and $-11.5318$ bp. The benefit of rebalancing is small with a short remaining horizon, whereas the trading cost is immediate.
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figures/03_terminal_hold_regions.pdf}
+\caption{Continuous-action last-step no-trade diagnostic: marginal benefit compared with the cost band in Eq.~\eqref{eq:psi}; boundary decisions are one-sided.}\label{fig:terminal}
+\end{figure}
+
+\section{Numerical dynamic programming}
+\subsection{Quadrature, interpolation and the matched control set}
+The one-dimensional reduced state in Eq.~\eqref{eq:reduced} permits a semi-Lagrangian backward recursion. We discretize $b$ on a uniform grid of $n_b$ points and use
+\[
+ \mathcal A_{n_a}(b)=\{j/(n_a-1):j=0,\ldots,n_a-1\}\cup\{b\}.
+\]
+The last target is always the exact HOLD. The risky return expectation uses $n_q$ Gauss--Hermite nodes $z_i$ and weights $w_i$:
+\[
+ \E[\varphi(Z)]\simeq\frac{1}{\sqrt\pi}\sum_{i=1}^{n_q}w_i\varphi(\sqrt2z_i).
+\]
+Linear interpolation of $H_{k+1}$ or $J_{k+1}$ at the off-grid $b_{k+1}$ precedes the extremum. In forward simulation, the stored continuation is used to reevaluate the greedy action at the actual state rather than interpolating action indices. With numerical ties within $2\times10^{-13}\max(1,|\text{best}|)$, HOLD is preferred.
+
+We use $(n_b,n_a,n_q)=(201,51,41)$ for \emph{matched DP}: its targets and exact HOLD coincide with the 52 learning actions. The refined DP has $(401,201,81)$. Neither approximate solver is an exact optimum or certified bound for the continuous-action problem.
+
+\subsection{Numerical verification}
+Across 12 frictionless checks, the largest CE difference between DP and the exact discrete continuous-action benchmark is approximately $1.94\times10^{-5}$ bp. For $\gamma=2$, the absolute risky-weight error of the discrete optimizer relative to the continuous-time optimizer decreases from 1.56 bp at 12 decisions to 0.36 bp at 52 and 0.07 bp at 252; for $\gamma=5$ the corresponding errors are 1.39, 0.32 and 0.07 bp. Figure~\ref{fig:refine} shows the refinement check.
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figures/02_frictionless_refinement.pdf}
+\caption{Frictionless discrete continuous-action optimizer versus HJB reference under time refinement. Numerical results are consistent with Proposition~\ref{prop:limit}.}\label{fig:refine}
+\end{figure}
+A sweep of 32 spatial, action and quadrature configurations investigates frictional resolution. Over the four nominal costs the largest matched-versus-refined predicted CE difference is about 0.0501 bp. On a separate pilot of 4,096 paths, the forward CE and backward prediction agree within 0.584 approximate Monte Carlo standard errors. These checks support numerical consistency, not a convergence-rate theorem.
+
+Dynamic HOLD boundaries are displayed in Figure~\ref{fig:boundaries}. At the initial date, the computed intervals on the refined state grid are approximately $[0.47,0.5275]$, $[0.46,0.54]$ and $[0.445,0.555]$ at 10, 25 and 50 bp. The 10 bp last-date band on a refined grid is $[0.065,0.935]$; the higher-fee bands cover the entire domain. Differences relative to the analytical terminal roots reflect menu and grid resolution.
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figures/02_dynamic_hold_boundaries.pdf}
+\caption{Numerically recovered DP HOLD boundaries over the decision horizon. Exact HOLD is retained even when the inherited weight is off the fixed target grid.}\label{fig:boundaries}
+\end{figure}
+
+\section{Reinforcement-learning methods}
+\subsection{Finite-horizon Markov decision process}
+The simulator implements Eqs.~\eqref{eq:fee}--\eqref{eq:transition} with independent Gaussian shocks. The agent observes remaining time $\tau=(N-k)/N$, inherited weight $b$ and wealth $x$:
+\[
+ o_k=(2\tau-1,\,2b-1,\,5\log x).
+\]
+There are 51 equally spaced risky targets and one exact HOLD action. Every action is feasible. The scaled utility increment
+\begin{equation}\label{eq:reward}
+ r_{k+1}^{\rm RL}=100[U_\gamma(X_{k+1})-U_\gamma(X_k)]
+\end{equation}
+telescopes with discount factor one. Thus maximizing the expected undiscounted sum maximizes the original terminal utility rather than an ad hoc daily-profit or Sharpe-ratio surrogate.
+
+\subsection{Standard categorical PPO}
+The primary actor is a two-hidden-layer tanh MLP with widths $32,32$ that produces 52 unrestricted categorical logits. A separate critic of the same hidden widths has scalar output. Following PPO \cite{schulman2017}, with $\rho_k(\theta)=\pi_\theta(a_k|o_k)/\pi_{\theta_{\rm old}}(a_k|o_k)$ and normalized advantage $\widehat A_k$, the actor maximizes
+\begin{equation}
+ L^{\rm clip}=\widehat\E\!\left[\min\left(\rho_k\widehat A_k,
+ \operatorname{clip}(\rho_k,1-\epsilon,1+\epsilon)\widehat A_k\right)\right]
+ +\beta\widehat\E[\mathcal H(\pi_\theta(\cdot|o_k))].
+\end{equation}
+Generalized advantage estimation (GAE) \cite{schulman2016} uses discount 1 and $\lambda=0.95$, with terminal bootstrap zero. The critic fits old-value-plus-unnormalized-GAE targets by squared-error regression. Training samples actions from the categorical distribution; validation selection and final analysis use deterministic greedy actions.
+
+\subsection{Exploratory ordered, homogeneous actor}
+Primary validation revealed that the unrestricted actor can attain uneven utility while failing to learn coherent target ordering and exact inaction. Motivated by Section~\ref{sec:bellman}, the second actor masks the log-wealth feature to zero, and replaces the unrestricted output with three MLP outputs $u_1,u_2,u_3$:
+\begin{align}
+ m&=\operatorname{sigmoid}(u_1),&
+ s&=0.02+0.30\operatorname{sigmoid}(u_2),\\
+ z_j&=-\frac{(a_j-m)^2}{2s^2},&
+ L_j&=z_j-\log\sum_{i=0}^{50}e^{z_i},\\
+ L_H&=u_3-\log51,&
+ \pi_\theta&=\operatorname{softmax}(L_0,\ldots,L_{50},L_H).
+\end{align}
+The conditional target distribution is unimodal and respects target ordering. The separately parameterized HOLD probability is $e^{u_3}/(51+e^{u_3})$. The critic receives all three features since utility increments depend on wealth. The actor uses no DP target labels, value pretraining, boundary supervision or policy imitation. Its initialization centers targets near 0.5, favorable for the nominal calibration. Conditioning on time and weight allows the location and HOLD log-odds to vary.
+
+This architecture was conceived \emph{after} inspecting primary validation results. It is an exploratory comparison, not a preregistered confirmatory test or causal ablation of wealth invariance. Input masking, output form and initialization all change. Nevertheless, both arms use the same budget and the held-out paths remain untouched until checkpoints are frozen.
+
+\subsection{Training and validation selection}
+Both agents are trained separately at all four fee rates with five training seeds per arm-fee pair. An episode contains 52 decisions. Training initial weight equals 0.5 with probability one half and is sampled uniformly from $[0,1]$ otherwise; validation and nominal testing fix $b_0=0.5$. Independent random streams separate initialization, experience and minibatch shuffling.
+\begin{table}[!htbp]\centering
+\caption{Shared training design. Both architectures use identical budgets and validation paths.}\label{tab:training}
+\begin{tabular}{lr}
+\toprule
+Setting & Value\\
+\midrule
+Updates / complete episodes per update & 160 / 128\\
+Environment transitions per model & 1,064,960\\
+Optimization epochs / minibatch size & 3 / 512\\
+Clip ratio $\epsilon$ / GAE $\lambda$ & 0.20 / 0.95\\
+Discount factor / gradient norm clip & 1.0 / 0.5\\
+Initial actor / critic Adam step size & 0.0008 / 0.001\\
+Final learning rate fraction & 0.20\\
+Adam $(\beta_1,\beta_2,\epsilon)$ & $(0.9,0.999,10^{-8})$\\
+Entropy coefficient (linear schedule) & 0.004 to 0.0001\\
+Validation size / frequency & 2,048 paths / 20 updates\\
+Training seeds, standard & 41001--41005\\
+Training seeds, ordered & 42001--42005\\
+\bottomrule
+\end{tabular}
+\end{table}
+The 40 models encompass 42,598,400 simulator transitions. Seed labels are reused across fees within an arm, so fee-level contrasts should not be interpreted as independent across costs. Each model selects the maximum greedy CE among eight positive-update validation snapshots on a fixed 2,048-path set; ties select the earlier update. Pilot, validation and test seeds are 2026122403, 2026122404 and 2026122405. A test seed reservation and checkpoint hash manifest precede final evaluation. The training implementation uses custom NumPy MLPs and PPO. Figure~\ref{fig:val} provides validation traces, not held-out statistics.
+\begin{figure}[p]\centering
+\includegraphics[width=.92\linewidth]{figures/05_ppo_validation_learning.pdf}\\[-3pt]
+\includegraphics[width=.92\linewidth]{figures/09_structured_ppo_validation_learning.pdf}
+\caption{Validation learning traces across fees: standard PPO (top) and exploratory ordered PPO (bottom), five seeds per fee for each arm. Validation is used for selection.}\label{fig:val}
+\end{figure}
+
+\section{Held-out experimental design}
+\subsection{Common paths, baselines and metrics}
+Evaluation uses 10,000 newly held-out independent sequences of 52 standard-normal shocks. The same base shocks are reused across policies and scenarios for paired comparisons. Along with ten learned policies, deterministic benchmarks are matched DP, refined DP, buy-and-hold (never trade), and a Merton-grid policy that chooses the grid target nearest the clipped frictionless allocation and pays exact fees. DP and Merton-grid use each scenario's true parameters. PPO checkpoints are trained only at nominal parameters. This deliberate information asymmetry measures frozen-policy performance against a scenario-aware reference rather than comparing retrained agents.
+
+Using Eq.~\eqref{eq:ce} with empirical moments, the relative CE loss is
+\begin{equation}\label{eq:loss}
+ g_m=10^4\left(1-\frac{\widehat{\CE}_m}{\widehat{\CE}_{\rm matched\ DP}}\right).
+\end{equation}
+Positive values indicate lower estimated utility; negative values indicate higher sample CE, not proof of population optimality. An RL arm reports the arithmetic mean of five per-seed CEs or gaps, not the utility of pooled wealth or a policy ensemble. Total turnover is $\sum_k|q_k|$, and actual fees and exact HOLD counts are recorded. On a diagnostic grid (52 times and 201 equally spaced inherited weights at $x=1$), we calculate intersection-over-union (IoU) of learned and DP exact HOLD masks and the mean absolute deviation in chosen target weights (percentage points). This grid is not weighted by state occupancy.
+
+\subsection{Uncertainty and shifted parameters}
+Uncertainty in evaluation and training must be distinguished \cite{henderson2018}. We use 2,000 paired nonparametric bootstrap replicates \cite{efron1993} (seed 2026122406), resampling the same path indices across fixed policies and scenarios. The nonlinear CE transformation and gaps are recomputed in each replicate. Intervals are pointwise 95\% percentiles conditional on the selected set of policies, not adjusted for multiple comparisons and not inference over the population of training seeds. Across-seed sample SD is reported separately.
+
+Stress scenarios change one parameter at a time: $\gamma\in\{1,2,5\}$, $\sigma\in\{0.15,0.30\}$ and $\mu\in\{0.04,0.12\}$. Risk aversion changes the utility, not stock returns. Neither actor observes these parameters explicitly or undergoes fine-tuning. Eight scenarios, four fees, and 14 methods per setting yield 448 method-setting comparisons and 4.48 million method-path rollouts on the 10,000 shared base shock paths. This tests frozen-policy robustness, not historical market performance.
+
+\section{Results}
+\subsection{Nominal utility performance}
+Table~\ref{tab:nominal} presents the main results. Standard PPO produces materially larger mean CE losses and substantial seed variability. The ordered actor reduces the mean loss at each fee without DP imitation. Its improvement relative to standard PPO, normalized by matched-DP CE, is 17.01 bp at zero cost (95\% conditional path interval 14.24--19.77), 44.83 bp at 10 bp (40.70--48.97), 35.89 bp at 25 bp (32.27--39.61) and 37.62 bp at 50 bp (35.62--39.76). These are descriptive comparisons of fixed selected policies, not evidence of universal algorithmic superiority.
+
+\begin{table}[!htbp]\centering\small
+\caption{Nominal held-out certainty-equivalent wealth and mean loss relative to matched DP. Bootstrap intervals quantify path uncertainty; seed SD quantifies training variability. Negative loss means a higher sample CE.}\label{tab:nominal}
+\input{table_nominal.tex}
+\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figures/14_heldout_nominal_cew_gaps.pdf}
+\caption{Nominal held-out CE losses relative to matched DP. Paired path intervals and individual seed outcomes show mean performance and variability.}\label{fig:nominal}
+\end{figure}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figures/20_heldout_conditional_vs_seed_variability.pdf}
+\caption{Conditional path uncertainty versus across-training-seed variability. The former cannot substitute for the latter.}\label{fig:uncertainty}
+\end{figure}
+Figures~\ref{fig:nominal} and \ref{fig:uncertainty} distinguish mean losses from uncertainty. The ordered actor does not outperform buy-and-hold at any cost in the nominal held-out data. At 50 bp it improves on Merton-grid by 5.41 bp relative to Merton CE (paired interval 4.57--6.23), yet trails buy-and-hold by about 10.31 bp relative to that baseline. Since the initial weight is already the frictionless optimum and the horizon relatively short, buy-and-hold is a strong baseline.
+
+\subsection{Population check and the apparent buy-and-hold reversal}
+For buy-and-hold, terminal wealth has a closed form:
+\[
+ X_T=x[(1-b)e^{rT}+b\exp\{(\mu-\sigma^2/2)T+\sigma\sqrt{T}Z\}].
+\]
+Direct Gauss--Hermite integration at 81 and 161 nodes yields the same nominal CE, 1.03554404, independent of fee because buy-and-hold never trades. Table~\ref{tab:population} compares it with backward DP predictions.
+\begin{table}[!htbp]\centering\small
+\caption{Numerical population check. $^*$Bellman predictions are approximate; the population terminology refers to integration rather than finite path samples.}\label{tab:population}
+\resizebox{\linewidth}{!}{\input{table_population.tex}}
+\end{table}
+At 0, 10 and 25 bp the matched predicted CE is slightly higher than buy-and-hold. At 50 bp the two values differ by less than 0.055 bp and refined DP is almost indistinguishable from buy-and-hold. The exact Bellman optimum cannot be inferior to a feasible buy-and-hold strategy, so tiny numerical reversals are approximation effects. In the held-out sample buy-and-hold losses against matched DP are $-1.63$, $-1.15$, $-0.40$ and $-0.03$ bp. The first two conditional intervals exclude zero on this sample, but the direct integration check indicates a sampling reversal. In this calibration the population distance among strong baselines is smaller than sampling noise or learning errors.
+
+\subsection{Recovery of inaction structure}
+Table~\ref{tab:structure} provides realized trading behavior and uniform-grid agreement. DP holds during 96.87--99.87\% of decisions on nominal paths at positive fees. Standard PPO holds during only 10.34, 25.28 and 19.90\%, and ordered PPO during 7.41, 20.00 and 40.00\%, respectively. Both actors trade excessively. The ordered actor's HOLD IoU equals just 1.09\%, 3.83\% and 14.05\% at the positive fees; its mean absolute target deviations are 6.92, 9.25 and 9.57 percentage points. Structural improvement is uneven: at 10 bp standard PPO has slightly higher HOLD IoU, although ordered PPO has lower target error and turnover. At zero fee, DP can choose exact HOLD in a tie; literal label disagreement need not imply a significant trade.
+\begin{table}[!htbp]\centering\small
+\caption{Held-out path behavior and uniform-grid structure. IoU and target MAE are computed on a time-weight grid at $x=1$, averaged over learned seeds. Turnover is the sum of absolute trade fractions of pre-trade wealth.}\label{tab:structure}
+\resizebox{\linewidth}{!}{\input{table_structure.tex}}
+\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figures/15_heldout_turnover_fees_hold.pdf}
+\caption{Path-level trading: turnover, accumulated fees relative to initial wealth and exact HOLD action frequency.}\label{fig:turnover}
+\end{figure}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figures/17_heldout_value_vs_hold_overlap.pdf}
+\caption{Utility approximation versus exact HOLD-mask overlap. Improved utility does not guarantee high agreement with the DP policy.}\label{fig:structure}
+\end{figure}
+At 10 bp ordered PPO averages turnover 0.373, standard PPO 1.183 and DP 0.024. At 50 bp the corresponding values are 0.178, 0.483 and 0.00049. Figures~\ref{fig:turnover} and \ref{fig:structure} make the central distinction concrete: improved value and reduced trading do not imply the agent discovers the optimal inaction region. Since utility does not directly reward reference-action agreement, small value differences between substantially different policies are plausible, especially when the initial portfolio already lies near an optimal exposure.
+
+\subsection{Frozen-policy shifts}
+Table~\ref{tab:stress} reports standard and ordered losses against matched DP across 32 scenario-fee pairs. Ordered PPO has a smaller mean loss in 31 of 32 settings (exception: $\gamma=1$, 25 bp), a descriptive rather than confirmatory result. Absolute loss deteriorates considerably. The zero-fee ordered actor's mean loss increases from 3.62 bp nominally to 168.81 bp for $\gamma=1$. At $\sigma=0.30$ and 10 bp, its loss reaches 104.26 bp. Both agents can remain centered on nominal exposure despite substantial changes in $\Pi_{[0,1]}((\mu-r)/(\gamma\sigma^2))$.
+\begin{table}[!htbp]\centering\small
+\caption{Frozen-policy CE losses in bp relative to scenario-aware matched DP. Cells show standard / ordered PPO; each reported value averages five selected policies.}\label{tab:stress}
+\input{table_stress.tex}
+\end{table}
+\begin{figure}[p]\centering
+\includegraphics[width=.91\linewidth]{figures/19_frozen_policy_stress.pdf}
+\caption{Frozen-policy stress evaluation: CE losses relative to a DP reference recomputed for the altered parameters. No PPO retraining occurs.}\label{fig:stress}
+\vspace{8pt}
+\includegraphics[width=.91\linewidth]{figures/18_dp_inaction_sensitivity.pdf}
+\caption{DP HOLD-region sensitivity across market and utility parameters, illustrating why nominally trained controls need not adapt automatically.}\label{fig:sensitivity}
+\end{figure}
+Changing risk aversion, drift or volatility changes both the frictionless preferred target and the continuation benefit of trading. Figure~\ref{fig:sensitivity} illustrates this variation in inaction. The stronger ordered actor nevertheless fails as a parameter-adaptive controller; these tests are not domain-randomized training experiments or structural robustness guarantees.
+
+\FloatBarrier
+\section{Discussion and limitations}
+Three findings emerge. First, a shape-aware actor that represents target ordering and removes a theoretically unnecessary variable can make utility approximation substantially easier in a tractable problem. Second, CE alone cannot establish whether the agent recovers the relevant financial decision structure: HOLD overlap and actual turnover remain substantially different from DP. Third, robustness is not a consequence of low nominal loss.
+\begin{itemize}
+\item \textbf{Stylized model.} One risky asset, GBM returns, proportional costs, constant coefficients and long-only weights exclude market impact, asymmetric spreads, jumps, calibration error and historical market dynamics. Evaluation starts at the nominal frictionless target. Other starting weights and horizons may alter the rankings.
+\item \textbf{Numerical reference.} Quadrature, interpolation and finite menus approximate the control problem. The checks are not certified error bounds; negative sample gaps do not defeat the exact optimum.
+\item \textbf{Architecture interpretation.} The ordered actor is exploratory and changes input masking, expressiveness and initialization. No causal claim isolates these effects. Greedy evaluation differs from stochastic training. Equal budget does not imply optimal tuning for either architecture.
+\item \textbf{Evaluation precision.} Five seeds per fee and arm, reused seed labels across costs, correlated scenarios and validation selection limit inference. Pointwise conditional bootstrap intervals are not algorithm-level confidence intervals, and no multiplicity correction is made.
+\item \textbf{Scope.} A low-dimensional setting makes DP feasible and exposes RL's limitations; it does not establish scalability. Future work could isolate architecture components in factorial ablations with more seeds, train parameter-conditioned policies, broaden initial conditions, extend to correlated multi-asset markets and test with truly out-of-period empirical observations.
+\end{itemize}
+
+\section{Conclusion}
+The study connects analytical stochastic optimal control, numerical DP and deep reinforcement learning in a finite-horizon transaction-cost portfolio problem. Exact trading accounting yields a homogeneous Bellman reduction and a rigorous terminal inaction condition. The resulting reference supports controlled paired evaluation. Exploratory ordered PPO improves nominal and most stressed certainty-equivalent losses relative to standard PPO, but both agents recover the inaction structure poorly and both are outperformed by simple buy-and-hold in the nominal held-out sample. Rather than claiming a profitable strategy or universal advantage of RL, this study identifies specific dimensions along which a financially motivated learning policy improves, and those along which it remains inadequate. The distinction between value, decision structure and robustness is its principal lesson.
+
+\section*{Reproducibility and availability}
+The computational checkpoint includes the self-financing environment, backward solver, custom NumPy PPO, training configurations, validation-selected models, independent held-out results, numerical diagnostics, tests and figure-generation code. The companion paper source includes the \LaTeX{} manuscript, vector graphics, archived tables and a table-generation script. Table entries are derived from prior computational outputs rather than illustrative values. All 41 core tests passed; an optional Gymnasium integration check was skipped because the optional dependency was unavailable. Public repository preparation is a subsequent step; neither public release nor peer review is claimed.
+
+\appendix
+\section{Proofs and analytical checks}\label{app:proofs}
+\subsection{Continuous-time verification}
+For bounded $a\in[0,1]$, wealth has the positive solution
+\[
+ X_s=x\exp\left(\int_t^s[r+a_u(\mu-r)-\tfrac12\sigma^2a_u^2]\,du+
+ \int_t^s\sigma a_u\,dW_u\right).
+\]
+Bounded coefficients and exponential-martingale moment estimates give finite positive and negative wealth moments of every fixed order over the finite horizon. The candidate of Eq.~\eqref{eq:hjb} (or its logarithmic analogue) is smooth for $x>0$. It\^o's formula has drift proportional to $h_\gamma(a)-h_\gamma(a^*)\le0$, with positive factor $x^p e^{ph^*(T-t)}$ or 1. Localization followed by the moment bounds justifies expectations. Therefore $V(t,x)\ge\E[U_\gamma(X_T)]$ for every admissible control, with equality for the constant $a^*$. The constrained boundary cases follow because $h_\gamma$ is strictly concave and maximized on the closed interval.
+
+\subsection{Discrete optimizer and its continuous-time limit}
+\begin{proposition}\label{prop:limit}
+Let $a_\Delta$ maximize the frictionless one-period expected CRRA utility over $[0,1]$. Then $a_\Delta\to a^*$ as $\Delta\downarrow0$. If $\mu-r=\gamma\sigma^2/2$, $a_\Delta=1/2$ for every $\Delta>0$.
+\end{proposition}
+\begin{proof}
+$G=R_f+aD$ lies between positive $R_s$ and $R_f$. Finite lognormal positive and negative moments justify differentiation under the expectation. The lognormal moments give
+\[
+ \E D=(\mu-r)\Delta+O(\Delta^2),\quad
+ \E D^2=\sigma^2\Delta+O(\Delta^2),\quad
+ \E|D|^m=O(\Delta^{m/2})\ (m\ge2).
+\]
+Taylor expansion of $G^{-\gamma}$ about 1 has a linear-term remainder bounded by a constant times $(G-1)^2\max(1,G^{-\gamma-2})$. Gaussian moments and the bounds on $G$ imply, by H\"older's inequality, $\E[|D|(G-1)^2\max(1,G^{-\gamma-2})]=O(\Delta^{3/2})$ uniformly in $a$. Since $R_f-1=O(\Delta)$,
+\[
+ f_\Delta(a)/\Delta=\mu-r-\gamma\sigma^2a+O(\sqrt\Delta)
+\]
+uniformly on $[0,1]$. Comparing derivative signs on both sides of the limiting constrained maximizer, including at boundaries, proves convergence.
+
+For exact symmetry, $Y=\log(R_s/R_f)$ has mean $(\gamma-1)\sigma^2\Delta/2$ under the stated drift condition and variance $v=\sigma^2\Delta$. At $a=1/2$, removing constants from $f_\Delta$ leaves the integrand
+\[
+ (e^Y-1)\left(\frac{1+e^Y}{2}\right)^{-\gamma}
+ =2e^{(1-\gamma)Y/2}\sinh(Y/2)\cosh(Y/2)^{-\gamma}.
+\]
+The Gaussian density contributes $e^{(\gamma-1)Y/2}$ times an even Gaussian factor, cancelling the exponential. The remaining integrand is odd and integrable; hence $f_\Delta(1/2)=0$. Strict monotonicity of the first-order condition gives uniqueness.
+\end{proof}
+
+\subsection{Proof of Proposition~\ref{prop:hold}}
+Since $Y$ is concave and positive, composition with the increasing concave utility yields a concave objective. The right derivative at $q=0$ is $x^{1-\gamma}\E[(D-cR_f)G^{-\gamma}]$ and the left derivative is $x^{1-\gamma}\E[(D+cR_f)G^{-\gamma}]$. Zero maximizes the concave function exactly when the right derivative is nonpositive and the left derivative nonnegative, omitting the unavailable direction at a boundary. Dividing by the positive $x^{1-\gamma}R_f\E[G^{-\gamma}]$ yields the stated inequalities.
+
+Define the tilted measure with density $G(b,Z)^{-\gamma}/\E[G(b,Z)^{-\gamma}]$. Quotient differentiation gives
+\[
+ \psi'(b)=-\gamma\operatorname{Cov}_b\left(\frac{D}{R_f},\frac{D}{G(b,Z)}\right).
+\]
+Both arguments are strictly increasing in $D$ because the derivative of the second with respect to $D$ is $R_f/(R_f+bD)^2>0$. For nondegenerate $D$, covariance is strictly positive (use an independent copy and the expected product of the two differences). Thus $\psi'(b)<0$. Continuity extends to endpoints via moment bounds; the interior level set is an interval with one-sided boundary conditions. The proof does not presume differentiability of a full-horizon frictional value function.
+
+\begin{thebibliography}{99}
+\bibitem{merton1971} Merton, R. C. (1971). Optimum consumption and portfolio rules in a continuous-time model. \textit{Journal of Economic Theory}, 3(4), 373--413. \href{https://doi.org/10.1016/0022-0531(71)90038-X}{doi:10.1016/0022-0531(71)90038-X}.
+\bibitem{davis1990} Davis, M. H. A., and Norman, A. R. (1990). Portfolio selection with transaction costs. \textit{Mathematics of Operations Research}, 15(4), 676--713. \href{https://doi.org/10.1287/moor.15.4.676}{doi:10.1287/moor.15.4.676}.
+\bibitem{shreve1994} Shreve, S. E., and Soner, H. M. (1994). Optimal investment and consumption with transaction costs. \textit{Annals of Applied Probability}, 4(3), 609--692. \href{https://doi.org/10.1214/aoap/1177004966}{doi:10.1214/aoap/1177004966}.
+\bibitem{brown2011} Brown, D. B., and Smith, J. E. (2011). Dynamic portfolio optimization with transaction costs: Heuristics and dual bounds. \textit{Management Science}, 57(10), 1752--1770. \href{https://doi.org/10.1287/mnsc.1110.1377}{doi:10.1287/mnsc.1110.1377}.
+\bibitem{jiang2017} Jiang, Z., Xu, D., and Liang, J. (2017). A deep reinforcement learning framework for the financial portfolio management problem. \textit{arXiv preprint} \href{https://arxiv.org/abs/1706.10059}{arXiv:1706.10059}.
+\bibitem{schulman2017} Schulman, J., Wolski, F., Dhariwal, P., Radford, A., and Klimov, O. (2017). Proximal policy optimization algorithms. \textit{arXiv preprint} \href{https://arxiv.org/abs/1707.06347}{arXiv:1707.06347}.
+\bibitem{schulman2016} Schulman, J., Moritz, P., Levine, S., Jordan, M., and Abbeel, P. (2016). High-dimensional continuous control using generalized advantage estimation. \textit{International Conference on Learning Representations}. \href{https://arxiv.org/abs/1506.02438}{arXiv:1506.02438}.
+\bibitem{henderson2018} Henderson, P., Islam, R., Bachman, P., Pineau, J., Precup, D., and Meger, D. (2018). Deep reinforcement learning that matters. \textit{Proceedings of the AAAI Conference on Artificial Intelligence}, 32(1), 3207--3214.
+\bibitem{efron1993} Efron, B., and Tibshirani, R. J. (1993). \textit{An Introduction to the Bootstrap}. Chapman \& Hall.
+\end{thebibliography}
+\end{document}

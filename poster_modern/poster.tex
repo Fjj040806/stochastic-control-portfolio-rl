@@ -1,0 +1,231 @@
+\documentclass{article}
+\usepackage[paperwidth=48in,paperheight=36in,margin=0in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,graphicx,xcolor,colortbl,array,booktabs}
+\usepackage[absolute,overlay]{textpos}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Dynamic Portfolio Optimization under Transaction Costs: A Stochastic Optimal Control and Deep Reinforcement Learning Approach},pdfauthor={Jiajun Fu}}
+\definecolor{Paper}{HTML}{FBF9F4}
+\definecolor{Plum}{HTML}{69283D}
+\definecolor{Ink}{HTML}{29282A}
+\definecolor{Muted}{HTML}{625F60}
+\definecolor{Green}{HTML}{356C64}
+\definecolor{Warm}{HTML}{F0DFE1}
+\definecolor{Line}{HTML}{DCD5CC}
+\definecolor{Gold}{HTML}{B8823D}
+\pagecolor{Paper}
+\pagestyle{empty}
+\textblockorigin{0in}{0in}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\fboxsep}{0pt}
+\newcommand{\E}{\mathbb E}
+\newcommand{\CE}{\operatorname{CE}}
+\newcommand{\hold}{\operatorname{HOLD}}
+\newcommand{\body}{\sffamily\fontsize{29}{35}\selectfont\color{Ink}}
+\newcommand{\note}{\sffamily\fontsize{24}{29}\selectfont\color{Muted}}
+\newcommand{\sub}[1]{\par\vspace{3pt}{\color{Plum}\fontsize{32}{36}\selectfont\bfseries #1\par}\vspace{3pt}}
+\newcommand{\head}[1]{{\color{Plum}\fontsize{43}{48}\selectfont\bfseries #1\par}\vspace{3pt}{\color{Line}\rule{\linewidth}{2.5pt}}\par\vspace{4pt}}
+\newcommand{\charthead}[1]{{\color{Ink}\fontsize{31}{35}\selectfont\bfseries #1\par}\vspace{3pt}}
+\newcommand{\smalldisplays}{\setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{5pt}\setlength{\abovedisplayshortskip}{4pt}\setlength{\belowdisplayshortskip}{4pt}}
+\newcommand{\panel}[2]{\begingroup\setlength{\fboxsep}{16pt}\colorbox{#1}{\begin{minipage}{\dimexpr\linewidth-32pt\relax}#2\end{minipage}}\endgroup}
+\begin{document}\null
+
+% Editorial masthead: title is readable across the room, attribution is clear.
+\begin{textblock*}{46.4in}(.8in,.65in)
+\body
+{\color{Plum}\fontsize{76}{84}\selectfont\rmfamily\bfseries Dynamic Portfolio Optimization under Transaction Costs\par}
+\vspace{12pt}
+\begin{minipage}[t]{33.8in}
+{\color{Ink}\fontsize{39}{46}\selectfont A Stochastic Optimal Control and Deep Reinforcement Learning Approach\par}
+\end{minipage}\hfill
+\begin{minipage}[t]{11.7in}
+\raggedleft
+{\color{Plum}\fontsize{40}{46}\selectfont\bfseries Jiajun Fu\par}
+{\color{Ink}\fontsize{32}{39}\selectfont Duke Kunshan University\par}
+\end{minipage}
+\vspace{8pt}{\color{Plum}\rule{\linewidth}{4pt}}
+\end{textblock*}
+
+% Finding strip: the two quantities tell deliberately different stories.
+\begin{textblock*}{46.4in}(.8in,3.72in)
+\begingroup\setlength{\fboxsep}{23pt}
+\noindent\colorbox{Plum}{\begin{minipage}[c][2.75in][c]{\dimexpr46.4in-46pt\relax}
+\sffamily\color{white}
+\begin{minipage}[c]{25.0in}
+{\fontsize{27}{33}\selectfont\bfseries RESEARCH QUESTION \& FINDING\par}
+\vspace{8pt}
+{\fontsize{42}{49}\selectfont\bfseries Can reinforcement learning recover the value \emph{and} the no-trade structure of stochastic portfolio control?\par}
+\vspace{6pt}
+{\fontsize{31}{38}\selectfont The ordered actor narrows the utility gap, but accurate utility does not imply an accurate trading policy.}
+\end{minipage}\hfill
+\begin{minipage}[c]{9.0in}
+{\fontsize{62}{68}\selectfont\bfseries 44.83 bp\par}
+{\fontsize{28}{34}\selectfont Mean CE-gap reduction vs. standard PPO at 10 bp cost\par}
+\end{minipage}\hfill
+\begin{minipage}[c]{9.7in}
+{\fontsize{62}{68}\selectfont\bfseries 14.05\%\par}
+{\fontsize{26}{31}\selectfont Ordered PPO's HOLD-region intersection-over-union at 50 bp cost\par}
+\end{minipage}
+\end{minipage}}
+\endgroup
+\end{textblock*}
+
+% LEFT: compact mathematical formulation and numerical/learning design.
+\begin{textblock*}{17.65in}(.8in,7.55in)
+\body\fontsize{27}{32}\selectfont\smalldisplays
+\head{Model \& optimal control}
+One stock, one bond; long-only allocation, proportional cost $c$, no terminal liquidation.
+\[
+ \frac{dS_t}{S_t}=\mu\,dt+\sigma\,dW_t,\quad \frac{dB_t}{B_t}=r\,dt,\quad
+ \max_\pi \E[U_\gamma(X_T^\pi)].
+\]
+CRRA: $U_\gamma(x)=(x^{1-\gamma}-1)/(1-\gamma)$ if $\gamma\ne1$; $\log x$ if $\gamma=1$.
+\par\textbf{Nominal case:} $T=X_0=1$, $N=52$, $b_0=0.5$, $\mu=8\%$, $r=2\%$, $\sigma=20\%$, $\gamma=3$; costs $0,10,25,50$ bp.
+
+\sub{Frictionless HJB and self-financing transition}
+\[
+ V_t+\max_{0\le a\le1}\{(r+a(\mu-r))xV_x+\tfrac12 a^2\sigma^2x^2V_{xx}\}=0
+\]
+\[
+ a^*=\Pi_{[0,1]}\!\left(\frac{\mu-r}{\gamma\sigma^2}\right)=0.5,\quad \CE_{\mathrm{cont}}^*=1.035620.
+\]
+Nominal frictionless discrete target also equals $0.5$. For inherited weight $b$ and post-fee target $a$, exact multiplier:
+\[
+ F_c(b,a)=\begin{cases}(1+cb)/(1+ca),&a\ge b,\\(1-cb)/(1-ca),&a<b.\end{cases}
+\]
+With gross returns $R_s$, $R_f=e^{r\Delta}$ and $G=R_f+a(R_s-R_f)$, fee $=cx|aF_c-b|$:
+\[
+ X'=xF_cG,\qquad b'=aR_s/G.
+\]
+Exact HOLD: $a=b$ even off the target grid.
+
+\sub{Homogeneous Bellman recursion}
+For $p=1-\gamma\ne0$,
+\[
+ V_k(x,b)=\frac{x^pH_k(b)-1}{p},\quad H_N=1,
+\]
+\[
+ H_k(b)=\underset{a\in\mathcal A(b)}{\operatorname{ext}}\,\E[(F_cG)^pH_{k+1}(b')].
+\]
+Maximize if $p>0$, minimize if $p<0$; additive log-utility recursion. Optimal action can be wealth-invariant.
+
+\sub{Terminal no-trade theorem}
+Set $D=R_s-R_f$, $G_b=R_f+bD$. At the last decision for interior $b$,
+\[
+ \hold\iff|\psi(b)|\le c,\quad
+ \psi(b)=\frac{\E[(D/R_f)G_b^{-\gamma}]}{\E[G_b^{-\gamma}]}.
+\]
+Tilt by $G_b^{-\gamma}$: $\psi'(b)=-\gamma\operatorname{Cov}_b(D/R_f,D/G_b)<0$. Hence terminal HOLD is an interval (one-sided endpoint conditions).
+\par\vspace{5pt}
+\head{Numerical benchmark \& learning}
+Gauss--Hermite quadrature, linear interpolation, and greedy action reevaluation at realized states.\par
+\begingroup\arrayrulecolor{Line}
+\setlength{\tabcolsep}{11pt}\renewcommand{\arraystretch}{1.06}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Grid}&\textbf{State}&\textbf{Targets}&\textbf{GH nodes}\\
+\midrule
+Matched DP&201&51 + HOLD&41\\
+Refined DP&401&201 + HOLD&81\\
+\bottomrule
+\end{tabular}
+\endgroup
+\par{\note Largest nominal matched/refined predicted CE difference: 0.0501 bp. Numerical reference, not certified optimum.}
+\sub{Actor architecture and telescoping reward}
+52 actions (51 fixed weights + HOLD); PPO clipped surrogate with GAE and tanh MLPs (32,32). Reward optimizes terminal utility:
+\[
+ r_{k+1}^{\rm RL}=100[U_\gamma(X_{k+1})-U_\gamma(X_k)].
+\]
+\par\noindent
+\panel{Warm}{\sffamily\fontsize{26}{31}\selectfont\color{Ink}
+\textbf{\color{Plum}Standard:} $(\tau,b,\log x)\to\mathrm{MLP}\to52$ unrestricted logits.\\[4pt]
+\textbf{\color{Plum}Ordered:} $(\tau,b)\to\mathrm{MLP}\to(m,s,u_3)$.
+\[
+ \Pr(a_j\mid\text{non-HOLD})\propto e^{-(a_j-m)^2/(2s^2)},\quad
+ \Pr(\hold)=\frac{e^{u_3}}{51+e^{u_3}}.
+\]
+Wealth masked only for ordered actor; critic sees wealth. No DP imitation.}\par
+\sub{Controlled protocol}
+\begin{minipage}[t]{.30\linewidth}
+{\color{Plum}\fontsize{44}{48}\selectfont\bfseries 40\par}{\note trained models}
+\end{minipage}\hfill
+\begin{minipage}[t]{.33\linewidth}
+{\color{Plum}\fontsize{44}{48}\selectfont\bfseries 42.6M\par}{\note training transitions}
+\end{minipage}\hfill
+\begin{minipage}[t]{.32\linewidth}
+{\color{Plum}\fontsize{44}{48}\selectfont\bfseries 10,000\par}{\note held-out paths}
+\end{minipage}
+\par
+5 seeds per arm/fee; $160\times128\times52$ steps per agent. Select max greedy CE on 2,048 validation paths; 2,000 paired bootstrap replicates on test paths. Both arms frozen before testing; ordered design exploratory.
+\end{textblock*}
+
+% RIGHT: evidence arranged in three chart-led stories.
+\begin{textblock*}{27.85in}(19.35in,7.55in)
+\body\smalldisplays
+\head{Held-out evidence: value is not policy recovery}
+\begin{minipage}[t]{13.6in}
+\charthead{Certainty-equivalent loss}
+\includegraphics[width=\linewidth]{figures/ce_intervals.pdf}
+\par{\note Mean of five seed-level losses; conditional 95\% paired path-bootstrap intervals (not seed-level uncertainty).}
+\par\textbf{At 10 bp,} gap reduction 44.83 bp (conditional 95\% interval 40.70--48.97); seed SDs 21.44 vs. 4.14 bp. Both learned policies trail buy-and-hold at all nominal fees.
+\end{minipage}\hfill
+\begin{minipage}[t]{13.6in}
+\charthead{Exact HOLD frequency}
+\includegraphics[width=\linewidth]{figures/hold_frequency.pdf}
+\par{\note Realized exact-HOLD decisions; percentages on the same held-out nominal paths.}
+\par\textbf{At 50 bp,} ordered PPO holds 40.0\% of the time vs. DP's 99.87\%. Its exact-HOLD mask has only 14.05\% intersection-over-union on the uniform time-weight grid.
+\end{minipage}
+\par
+\end{textblock*}
+
+\begin{textblock*}{27.85in}(19.35in,16.25in)
+\body\smalldisplays
+\head{Optimal inaction is state- and time-dependent}
+\begin{minipage}[t]{15.4in}
+\charthead{Refined DP policy bands}
+\includegraphics[width=\linewidth]{figures/dp_hold_bands.pdf}
+\par{\note Shaded regions are actual refined-grid HOLD intervals. They expand toward maturity and with higher costs.}
+\end{minipage}\hfill
+\begin{minipage}[t]{11.85in}
+\charthead{Analytic terminal condition}
+\includegraphics[width=\linewidth]{figures/terminal_inaction.pdf}
+\par{\note At 10 bp: HOLD from 6.7--93.4\% risky weight. At 25 and 50 bp: entire domain qualifies.}
+\end{minipage}
+\par{\note\textbf{\color{Plum}Interpretation:} a low utility loss can hide excessive trading; boundary recovery is a separate criterion.}
+\end{textblock*}
+
+\begin{textblock*}{27.85in}(19.35in,23.95in)
+\body\smalldisplays
+\head{Frozen-policy robustness}
+\begin{minipage}[t]{15.25in}
+\charthead{Reduction in CE loss (bp)}
+\includegraphics[width=\linewidth]{figures/robustness_heatmap.pdf}
+\par{\note Each cell: standard PPO mean DP-relative CE loss minus ordered PPO mean loss. Positive (plum) favors ordered; negative (gold) favors standard. Scenarios reuse common base shocks; these are not independent tests.}
+\end{minipage}\hfill
+\begin{minipage}[t]{11.9in}
+\charthead{Relative improvement, not adaptation}
+{\color{Plum}\fontsize{54}{59}\selectfont\bfseries 31/32\par}
+{\body scenario-fee settings favor ordered PPO in mean CE loss.\par}
+\vspace{9pt}
+{\color{Ink}\fontsize{36}{42}\selectfont\bfseries 3.62 $\to$ 168.81 bp\par}
+{\note Zero-fee ordered loss: nominal $\gamma=3$ vs. log utility $\gamma=1$. Seven shifted scenarios change one of $\gamma,\sigma,\mu$; nominal actors frozen and DP recomputed.}
+\sub{Limits and reproducibility}
+Stylized GBM and favorable initial allocation; five seeds per arm/fee; exploratory actor changes inputs, output form, and initialization. No causal ablation or historical backtest. Custom NumPy PPO and DP, archived checkpoints, test results, figures and proofs in companion manuscript and code.
+\end{minipage}
+\end{textblock*}
+
+% footer: metric precision and references, no fictitious institutional logos.
+\begin{textblock*}{46.4in}(.8in,34.28in)
+\body
+{\color{Plum}\rule{\linewidth}{3pt}}\par\vspace{4pt}
+\begin{minipage}[t]{22.2in}
+{\fontsize{24}{28}\selectfont\bfseries\color{Plum}Metric\par}
+{\note For $\gamma\ne1$: $\widehat{\CE}=(M^{-1}\sum_i X_{T,i}^{1-\gamma})^{1/(1-\gamma)}$;\quad loss (bp) $=10^4(1-\widehat{\CE}_{\rm policy}/\widehat{\CE}_{\rm matched\,DP})$.}
+\end{minipage}\hfill
+\begin{minipage}[t]{23.1in}
+{\fontsize{24}{28}\selectfont\bfseries\color{Plum}Selected references \hfill December 2026\par}
+{\note Merton (1971), JET; Davis \& Norman (1990), MOR; Shreve \& Soner (1994), AAP; Schulman et al. (2017), PPO; Henderson et al. (2018), AAAI.}
+\end{minipage}
+\end{textblock*}
+\end{document}

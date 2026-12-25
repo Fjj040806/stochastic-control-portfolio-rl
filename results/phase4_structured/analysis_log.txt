@@ -1,0 +1,5 @@
+0bp: 42001: -2.18bp gap, 42002: -5.61bp gap, 42003: -4.09bp gap, 42004: -7.13bp gap, 42005: 3.53bp gap
+10bp: 42001: 3.47bp gap, 42002: 0.48bp gap, 42003: 1.51bp gap, 42004: -0.03bp gap, 42005: 4.72bp gap
+25bp: 42001: -0.51bp gap, 42002: 6.75bp gap, 42003: 5.53bp gap, 42004: 5.97bp gap, 42005: 6.93bp gap
+50bp: 42001: 0.05bp gap, 42002: 14.11bp gap, 42003: 11.82bp gap, 42004: 0.06bp gap, 42005: 18.66bp gap
+Frozen manifest and all four figures written.

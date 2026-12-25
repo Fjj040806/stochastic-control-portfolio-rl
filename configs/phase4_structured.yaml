@@ -1,0 +1,35 @@
+# Exploratory follow-up, declared after inspecting primary PPO validation results.
+# Same objective, budget and action set; no DP supervision. Report both arms.
+algorithm: numpy_homogeneous_ordered_categorical_ppo
+actor_kind: ordered_homogeneous
+conditional_target_width_min: 0.02
+conditional_target_width_range: 0.30
+initial_hold_probability: 0.019230769230769232
+actor_hidden: [32, 32]
+critic_hidden: [32, 32]
+activation: tanh
+training_seeds: [42001, 42002, 42003, 42004, 42005]
+fees_bp: [0, 10, 25, 50]
+updates: 160
+episodes_per_update: 128
+epochs_per_update: 3
+minibatch_size: 512
+actor_lr: 0.0008
+critic_lr: 0.001
+lr_end_fraction: 0.2
+clip_epsilon: 0.2
+gae_lambda: 0.95
+discount: 1.0
+reward_scale: 100.0
+entropy_coef_start: 0.004
+entropy_coef_end: 0.0001
+max_grad_norm: 0.5
+# Randomizing initial weights improves coverage; nominal validation always starts at 0.5.
+train_uniform_initial_weight_fraction: 0.5
+validation_paths: 2048
+validation_seed: 2026122404
+validation_interval_updates: 20
+checkpoint_selection: max_validation_cew_among_positive_update_checkpoints_earliest_tie
+final_test_seed_reserved: 2026122405
+final_test_paths_reserved: 10000
+# Do not use final_test_seed_reserved in Phase 4.

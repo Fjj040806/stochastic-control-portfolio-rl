@@ -1,0 +1,28 @@
+protocol_version: "1.0"
+status: proposed
+market: {annual_drift: 0.08, annual_risk_free_rate: 0.02, annual_volatility: 0.20, model: GBM}
+portfolio: {initial_wealth: 1.0, initial_risky_fraction: 0.50, long_only: true, leverage: false, annual_horizon: 1, decisions: 52, liquidation: false}
+utility: {family: CRRA, risk_aversion: 3}
+transaction_fee_per_dollar: [0.0, 0.001, 0.0025, 0.005]
+sensitivity:
+  risk_aversion: [1, 2, 3, 5]
+  annual_volatility: [0.15, 0.20, 0.30]
+  frictionless_decisions: [12, 52, 252]
+dp:
+  action_grid_points: 51
+  include_hold: true
+  refinement_action_grid_points: [101, 201]
+  state_grid_points: [201, 401]
+  quadrature_nodes: [21, 41, 81]
+ppo:
+  action_space: categorical_target_grid_plus_hold
+  reward: telescoping_CRRA_utility
+  observe_log_wealth: true
+  discount: 1.0
+  minimum_training_seeds: 5
+evaluation:
+  held_out_paths_target: 10000
+  shared_paths_across_methods: true
+  independent_train_validation_test_streams: true
+  primary_metric: certainty_equivalent_wealth
+  terminal_value: mark_to_market

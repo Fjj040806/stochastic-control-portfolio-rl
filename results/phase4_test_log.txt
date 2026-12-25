@@ -1,0 +1,41 @@
+test_crra_increment (test_phase3.AccountingTests.test_crra_increment) ... ok
+test_extreme_trade (test_phase3.AccountingTests.test_extreme_trade) ... ok
+test_hold_off_grid (test_phase3.AccountingTests.test_hold_off_grid) ... ok
+test_nonfinite_weight_rejected (test_phase3.AccountingTests.test_nonfinite_weight_rejected) ... ok
+test_quadrature (test_phase3.AccountingTests.test_quadrature) ... ok
+test_random_self_financing (test_phase3.AccountingTests.test_random_self_financing) ... ok
+test_return_edge_cases (test_phase3.AccountingTests.test_return_edge_cases) ... ok
+test_zero_fee (test_phase3.AccountingTests.test_zero_fee) ... ok
+test_ce_metric (test_phase3.DPTests.test_ce_metric) ... ok
+test_common_path_forward_rollout (test_phase3.DPTests.test_common_path_forward_rollout) ... ok
+test_continuous_nominal_zero_fee_exact_discrete (test_phase3.DPTests.test_continuous_nominal_zero_fee_exact_discrete) ... ok
+test_full_last_week_hold_high_fees (test_phase3.DPTests.test_full_last_week_hold_high_fees) ... ok
+test_greedy_matches_saved_indices (test_phase3.DPTests.test_greedy_matches_saved_indices) ... ok
+test_grid_refinement_small_value_change (test_phase3.DPTests.test_grid_refinement_small_value_change) ... ok
+test_initial_value_decreases_as_fees_increase (test_phase3.DPTests.test_initial_value_decreases_as_fees_increase) ... ok
+test_last_week_band_against_phase2 (test_phase3.DPTests.test_last_week_band_against_phase2) ... ok
+test_log_case_all_risky_when_drift_large (test_phase3.DPTests.test_log_case_all_risky_when_drift_large) ... ok
+test_one_step_direct_expected_utility_all_branches (test_phase3.DPTests.test_one_step_direct_expected_utility_all_branches) ... ok
+test_positive_power_branch (test_phase3.DPTests.test_positive_power_branch) ... ok
+test_explicit_path_matches_transition (test_phase3.EnvironmentTests.test_explicit_path_matches_transition) ... ok
+test_hold_zero_fee_and_drift (test_phase3.EnvironmentTests.test_hold_zero_fee_and_drift) ... ok
+test_invalid_actions (test_phase3.EnvironmentTests.test_invalid_actions) ... ok
+test_invalid_shock_path (test_phase3.EnvironmentTests.test_invalid_shock_path) ... ok
+test_no_terminal_liquidation (test_phase3.EnvironmentTests.test_no_terminal_liquidation) ... ok
+test_observation_and_seed (test_phase3.EnvironmentTests.test_observation_and_seed) ... ok
+test_telescopes_all_gamma (test_phase3.EnvironmentTests.test_telescopes_all_gamma) ... ok
+test_gym_checker (test_phase3.OptionalGymTests.test_gym_checker) ... skipped 'optional Gymnasium package is not installed'
+test_adam_descent (test_ppo.TestPPO.test_adam_descent) ... ok
+test_checkpoint_exact (test_ppo.TestPPO.test_checkpoint_exact) ... ok
+test_clipped_gradient (test_ppo.TestPPO.test_clipped_gradient) ... ok
+test_collect_reproducibility_and_telescoping (test_ppo.TestPPO.test_collect_reproducibility_and_telescoping) ... ok
+test_gae_terminal_and_lambda_one (test_ppo.TestPPO.test_gae_terminal_and_lambda_one) ... ok
+test_mlp_gradient (test_ppo.TestPPO.test_mlp_gradient) ... ok
+test_ordered_actor_gradient_and_homogeneity (test_ppo.TestPPO.test_ordered_actor_gradient_and_homogeneity) ... ok
+test_softmax (test_ppo.TestPPO.test_softmax) ... ok
+test_vectorized_rollout_matches_core (test_ppo.TestPPO.test_vectorized_rollout_matches_core) ... ok
+
+----------------------------------------------------------------------
+Ran 36 tests in 1.145s
+
+OK (skipped=1)

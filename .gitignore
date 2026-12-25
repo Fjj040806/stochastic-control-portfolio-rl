@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.aux
+*.log
+*.out
+~$*.docx
+results/phase5/_bootstrap_counts.npy
+results/phase5/*/terminal_wealth.npz
+results/phase5/*/bootstrap_cew.npz

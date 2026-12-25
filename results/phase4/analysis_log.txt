@@ -1,0 +1,5 @@
+0bp: 41001: 5.61bp gap, 41002: 6.83bp gap, 41003: 8.05bp gap, 41004: 8.77bp gap, 41005: 14.72bp gap
+10bp: 41001: 42.83bp gap, 41002: 39.69bp gap, 41003: 30.29bp gap, 41004: 55.22bp gap, 41005: 51.44bp gap
+25bp: 41001: 44.97bp gap, 41002: 29.09bp gap, 41003: 30.72bp gap, 41004: 40.56bp gap, 41005: 72.64bp gap
+50bp: 41001: 23.63bp gap, 41002: 7.04bp gap, 41003: 72.48bp gap, 41004: 59.07bp gap, 41005: 50.68bp gap
+Frozen manifest and all four figures written.

@@ -1,0 +1,25 @@
+{
+  "scope": "Full-horizon DP and forward simulator diagnostic; PPO untrained; Phase 5 held-out paths unused",
+  "matched_resolution": {
+    "state_nodes": 201,
+    "target_actions": 51,
+    "hold": true,
+    "quadrature_nodes": 41
+  },
+  "fine_resolution": {
+    "state_nodes": 401,
+    "target_actions": 201,
+    "hold": true,
+    "quadrature_nodes": 81
+  },
+  "configurations_solved": 32,
+  "frictionless_checks": 12,
+  "max_abs_frictionless_dp_vs_discrete_cew_bp": 1.9365985481911707e-05,
+  "pilot_paths": 4096,
+  "pilot_seed": 2026122403,
+  "max_abs_matched_vs_refined_cew_bp": 0.05010088546031355,
+  "max_abs_any_resolution_vs_refined_cew_bp": 0.05010088546031355,
+  "max_abs_pilot_z_from_predicted_cew": 0.5834489056655476,
+  "all_hold_sets_connected": true,
+  "gymnasium_installed": false
+}

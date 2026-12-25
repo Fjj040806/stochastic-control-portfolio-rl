@@ -1,0 +1,28 @@
+# Locked before test-stream generation. No training or checkpoint selection in Phase 5.
+nominal_test_seed: 2026122405
+paths: 10000
+bootstrap_seed: 2026122406
+bootstrap_replicates: 2000
+bootstrap_confidence: 0.95
+# Same standardized GBM shocks and bootstrap row resamples across all scenarios and methods.
+fees_bp: [0, 10, 25, 50]
+scenarios:
+  - {id: nominal, label: Nominal, mu: 0.08, sigma: 0.20, gamma: 3}
+  - {id: gamma_1, label: Gamma 1, mu: 0.08, sigma: 0.20, gamma: 1}
+  - {id: gamma_2, label: Gamma 2, mu: 0.08, sigma: 0.20, gamma: 2}
+  - {id: gamma_5, label: Gamma 5, mu: 0.08, sigma: 0.20, gamma: 5}
+  - {id: sigma_15, label: Volatility 15%, mu: 0.08, sigma: 0.15, gamma: 3}
+  - {id: sigma_30, label: Volatility 30%, mu: 0.08, sigma: 0.30, gamma: 3}
+  - {id: mu_04, label: Drift 4%, mu: 0.04, sigma: 0.20, gamma: 3}
+  - {id: mu_12, label: Drift 12%, mu: 0.12, sigma: 0.20, gamma: 3}
+# DP re-solves informed by changed parameters; Merton grid target likewise informed.
+matched_dp: {states: 201, actions: 51, quadrature: 41}
+refined_dp: {states: 401, actions: 201, quadrature: 81}
+methods: [matched_dp, refined_dp, buy_hold, merton_grid, standard_ppo, ordered_ppo]
+primary_metric: ce_gap_bp_relative_to_matched_dp
+ppo_aggregation: arithmetic_mean_of_five_seed_specific_CEWs_and_gaps
+bootstrap_method: paired_path_percentile_conditional_on_fixed_trained_models
+# Report between-seed sample SD separately; no inference to population of training seeds.
+# Scenarios are one-parameter-at-a-time descriptive stress, not jointly calibrated market models.
+# No correction for multiplicity; CI is pointwise descriptive, not simultaneous.
+# No model training, tuning, or architecture selection from test data.
